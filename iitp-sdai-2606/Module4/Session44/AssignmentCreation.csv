@@ -1,0 +1,101 @@
+questionType,contentType,contentBody,intAnswer,prepTime(in_seconds),floatAnswer.max,floatAnswer.min,fitbAnswer,mcscAnswer,subjectiveAnswer,option.1,option.2,option.3,option.4,mcmcAnswer,tagRelationships,difficultyLevel,answerExplanationType,answerExplanation
+mcsc,markdown,"Riya logs into a food-delivery app with email and password. The server confirms she is Riya. Later, the server checks whether her role may call `PUT /menu`.
+
+Which pair is correct?",,,,,,2,,Confirming she is Riya = authorization; checking menu update = authentication,Confirming she is Riya = authentication; checking menu update = authorization,Both steps are authentication only,Both steps are authorization only,,6af6c9ae8502d05bd69480e4,0,markdown,"B is correct because authentication proves identity and authorization decides what that identity may do.
+
+A swaps the two terms. C is wrong because the menu check is a permission decision. D is wrong because login identity check is authentication, not authorization."
+mcsc,markdown,"A teammate hides the ""Delete user"" button in the UI for customers. The `DELETE /users/{id}` API still exists on the public internet.
+
+What is the main risk?",,,,,,3,,"Customers can never discover the API URL, so the API is safe",Hiding the button is enough because browsers block all direct API calls,Anyone who knows or guesses the URL can still call the API unless the server rejects forbidden callers,The API automatically deletes itself when the button is hidden,,6af6c9ae8502d05bd69480e4,0,markdown,"C is correct because security must be enforced on the server; UI hiding is not enforcement.
+
+A is wrong because URLs can be discovered or guessed. B is wrong because tools and scripts can call APIs directly. D is wrong because the UI does not remove backend routes."
+mcsc,markdown,"On successful signup, the backend must store the user’s password. Which storage choice is correct?",,,,,,1,,Store a password hash and never store the plain password,Store the plain password so support can email it later,Store the password only in frontend `localStorage`,Store the password inside every JWT claim,,6af6c9ae8502d05bd69480e4,0,markdown,"A is correct because a database leak must not reveal original passwords; hashes are stored and compared on login.
+
+B is unsafe. C does not protect the account on the server. D would expose credentials inside tokens and is not the designed approach."
+mcsc,markdown,"After login, the backend returns a JWT. On the next `GET /orders` call, who should verify the token to decide trust?",,,,,,4,,"Only the frontend, by reading the token text","The database, by storing every JWT forever without checking a secret",Any random client on the network,"The backend, using the server’s secret key",,6af6c9ae8502d05bd69480e4,0,markdown,"D is correct because the backend verifies the JWT with the private/secret key on protected calls.
+
+A is wrong because the frontend does not make the trust decision by decrypting for the server. B is wrong — JWT verification uses the secret, not ""store forever without check."" C is wrong because random clients must not decide trust."
+mcsc,markdown,"Login succeeds. A junior engineer wants to return only `{ ""user_id"": 42 }` and skip JWTs so the frontend can send `user_id` on later calls.
+
+Why is this unsafe?",,,,,,3,,JSON cannot hold numbers,FastAPI cannot return JSON objects,Anyone can send another person’s `user_id` on the next API call and impersonate them,`user_id` values are never stored in databases,,6af6c9ae8502d05bd69480e4,0.5,markdown,"C is correct — a plain id is forgeable; a signed JWT prevents callers from swapping identity without the secret.
+
+A and B are false. D is false because user ids are stored and used, but must not be trusted as bare client-supplied proof alone."
+mcsc,markdown,"A script hits `POST /auth/login` thousands of times per minute with guessed passwords. The team wants a security control planned before coding.
+
+Which response best matches the planned control?",,,,,,2,,Remove the login API,Add rate limiting / throttling and return an error such as 429 when the limit is hit,Store passwords in plain text so comparisons run faster,Put the JWT secret key in the frontend so login can be skipped,,6af6c9ae8502d05bd69480e4,0.5,markdown,"B is correct because rate limiting caps requests in a time window and login should be especially strict against password guessing; 429 is the common limit response.
+
+A breaks the product. C weakens security. D exposes the secret and breaks the JWT model."
+mcmc,markdown,Which statements about the JWT secret / private key are correct?,,,,,,,,The secret must stay only on the server,"If a client receives the secret, they could forge tokens for other users",The frontend should receive the secret so it can create tokens offline,Changing the secret changes the tokens that can be verified with it,"1, 2, 4",6af6c9ae8502d05bd69480e4,0.5,markdown,"A, B, and D match the JWT security rules from planning: server-only secret, forge risk if leaked, and secret changes affect verification.
+
+C is incorrect because the client must never get the secret."
+mcmc,markdown,"For a multi-role food app, which endpoint plans match the intended design?",,,,,,,,`POST /auth/login` returns a JWT on success,`POST /auth/refresh` is used to obtain a new token when the old one expires,`POST /ai/chat` sends chat messages in the request body,`GET /ai/chat` is preferred because chat never needs a body,"1, 2, 3",6af6c9ae8502d05bd69480e4,0.5,markdown,"A, B, and C match the planned auth and AI routes; chat uses POST because messages go in the body.
+
+D is incorrect — chat was planned as POST, not GET."
+mcmc,markdown,"A customer JWT is valid. The customer calls `PUT /menu` to change prices. The server has a role × operation table where ""update menu"" is false for customer and true for restaurant owner.
+
+Which outcomes are correct?",,,,,,,,Authentication can succeed (token verifies) while authorization still rejects the update,The server should reject the operation for the customer role,"Because the JWT is valid, the menu update must always succeed",Hiding the menu editor button in the UI is enough; the API need not check the role,"1, 2",6af6c9ae8502d05bd69480e4,1,markdown,"A and B are correct: a valid token proves identity; RBAC still blocks forbidden roles.
+
+C is wrong because authorization is a separate check. D is wrong because the API must enforce rules itself."
+mcmc,markdown,"Someone changes one character in a stolen JWT and sends it on `GET /user/me`. Separately, another teammate suggests putting rate limits only in the React UI.
+
+Which statements are correct?",,,,,,,,A tampered JWT should fail verification and the server should reject the request,UI-only rate limiting is enough because attackers cannot call APIs without the UI,Rate limiting belongs on the API/server side because callers can hit the API directly,"After password change, systems typically issue a new token rather than forever trusting the old one","1, 3, 4",6af6c9ae8502d05bd69480e4,1,markdown,"A matches tamper detection on verify. C matches the ""don’t rate-limit only on frontend"" rule. D matches the plan that password change leads to a new token.
+
+B is incorrect — attackers can call APIs without the UI, so UI-only limits fail."
+subjective,markdown,"You are planning the backend for a campus food app with roles: **customer**, **restaurant owner**, **delivery partner**, and **admin**.
+
+Answer each situation in clear, short English. Say **what you will do** and **why** (2–4 sentences per part).
+
+### Part A
+
+**What will you do if** a customer’s JWT is missing on `GET /user/me`?
+
+### Part B
+
+**What will you do if** the JWT is valid, but the role is `customer` and the call is `PUT /menu`?
+
+### Part C
+
+**What will you do if** a teammate wants login to return only `{ ""user_id"": 17 }` with no JWT?
+
+### Part D
+
+**What will you do if** someone proposes storing plain passwords in the database ""for easy support resets""?
+
+### Part E
+
+**What will you do if** a bot hits `POST /auth/login` with thousands of password guesses per minute?
+
+### Part F
+
+Draft a small plan for **one** assign-delivery call:
+
+1. Method and path you will use
+2. Two body fields you will require
+3. Which roles may call it (and which must not)
+
+### Submission
+
+- Type the answer in the answer box
+- Label parts clearly as **A** to **F**
+- Keep each part short and direct — no essay, no code required",,,,,,,,,,,,,6af6c9ae8502d05bd69480e4,0.5,markdown,"### Ideal solution walkthrough
+
+**Part A:** Reject the request (unauthorized). Do not return profile data without a verified token. Ask the client to log in again and send a valid JWT.
+
+**Part B:** Token proves identity, but RBAC still blocks the action. Reject the update for `customer`. Only restaurant owner (or admin, per your rules) may update menu.
+
+**Part C:** Refuse that design. A bare `user_id` can be forged on later calls. Issue a signed JWT with user id, role, and expiry; verify it on the server with a secret that never leaves the backend.
+
+**Part D:** Refuse plain-password storage. Store a password hash on register; on login, hash the input and compare. Never return the hash from profile APIs.
+
+**Part E:** Apply rate limiting / throttling on login (stricter than public list APIs). When the limit is hit, return an error such as **429 Too Many Requests**. Do not rely on frontend-only limits.
+
+**Part F (sample plan):**
+
+1. `POST /deliveries/assign`
+2. Body: `delivery_partner_id`, `order_id`
+3. Allow **admin** and/or **restaurant owner** (as your product rules define); do **not** allow a random **customer** to assign deliveries.
+
+### Alternative approaches
+
+- Part B may return a forbidden-style error vs a not-found-style error; either is fine if unauthorized customers cannot change the menu.
+- Part F may name the path slightly differently (`/delivery/assign`), as long as method, body fields, and role rules are clear and consistent."
