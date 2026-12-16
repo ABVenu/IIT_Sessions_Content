@@ -1,0 +1,121 @@
+:root {
+  font-family: "Segoe UI", system-ui, sans-serif;
+  color: #12202b;
+  background: #f4f1ea;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+.page {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 28px 16px 48px;
+}
+
+h1 {
+  margin: 0 0 8px;
+  font-size: 1.6rem;
+}
+
+.lead {
+  margin: 0 0 20px;
+  color: #3d4f5c;
+}
+
+label {
+  display: block;
+  font-size: 0.85rem;
+  font-weight: 600;
+  margin: 12px 0 6px;
+}
+
+input,
+select {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid #c9d2d8;
+  border-radius: 8px;
+  font-size: 1rem;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.samples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0 16px;
+}
+
+.samples button,
+button[type="submit"] {
+  border: 0;
+  border-radius: 8px;
+  padding: 8px 12px;
+  cursor: pointer;
+}
+
+.samples button {
+  background: #e7eef2;
+}
+
+button[type="submit"] {
+  margin-top: 16px;
+  background: #0f6a63;
+  color: white;
+  font-weight: 600;
+  width: 100%;
+  padding: 12px;
+}
+
+button[type="submit"]:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.error {
+  color: #9b1c1c;
+  background: #fde8e8;
+  padding: 10px 12px;
+  border-radius: 8px;
+}
+
+.answer {
+  background: white;
+  border-radius: 10px;
+  padding: 14px 16px;
+  margin-top: 18px;
+  border: 1px solid #d7e0e6;
+}
+
+.answer h2,
+.answer h3 {
+  margin: 0 0 8px;
+  font-size: 1rem;
+}
+
+.sources {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.hint {
+  font-size: 0.8rem;
+  color: #5b6b75;
+}
+
+@media (max-width: 560px) {
+  .row {
+    grid-template-columns: 1fr;
+  }
+}

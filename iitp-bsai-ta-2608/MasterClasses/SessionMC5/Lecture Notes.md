@@ -518,7 +518,9 @@ This app does **not** need LangChain or a hosted vector database. It also does n
 
 **Need:** Theory without a running `/ask` is only a story. Students must see **10 am to 4 pm** come from `library.md`.
 **Logic:** Gemini chat and Gemini embeddings are two **different** models. The Python list is the vector store.
-**Common doubt:** *"Do I put the API key in React?"* No. The browser only talks to FastAPI.
+**Common doubt:** *"Do I put the API key in React?"* For a **shipped product**, no — keep the key on the server. For the **laptop demo** in `rag-lab/`, the instructor pastes the Gemini key on the React screen so they can run without a committed `.env`.
+
+A complete demo lives in the `rag-lab/` folder next to these notes. Start FastAPI on port 8000, start Vite on port 5173, paste the key, ask “Saturday library timings?”. See `rag-lab/README.md`.
 
 Install once (from the `rag-lab` folder, after you create a virtual environment):
 
