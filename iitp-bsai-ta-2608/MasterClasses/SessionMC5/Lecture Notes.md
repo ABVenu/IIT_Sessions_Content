@@ -2,22 +2,24 @@
 
 ## What You Will Learn in This Session
 
-You already know how to **build** a product: **JavaScript** logic, **HTML/CSS** pages, **React** screens, **FastAPI** APIs, **SQL** tables, **Git**, **Docker**, and a **public deploy**. In recent sittings you also called an **LLM** from Python and React, and wrote **system** and **user** prompts.
+You already know how to **build** a product: **JavaScript** logic, **HTML/CSS** pages, **React** screens, **FastAPI** APIs, **SQL** tables, **Git**, **Docker**, and a **public deploy**. You have also called an **LLM** from Python and React, and written **system** and **user** prompts.
+
+In the previous sitting you saw why a laptop app is not a product on the internet. Here the gap is similar. An LLM that only “remembers school” cannot quote **this year’s** college handbook unless you put that file on the desk.
 
 Those two worlds are still separate. Your FastAPI app answers from **your** database. A plain LLM answers from **training memory**.
 
 This masterclass joins them. **Retrieval-Augmented Generation (RAG)** is how a model reads *your* PDFs, policies, and notes before it speaks.
 
-In the previous sitting you saw why a laptop app is not a product on the internet. Here the gap is similar. An LLM that only “remembers school” is not a product that can quote **this year’s** college handbook.
+You will first learn the terms and the pipeline. Then you will build a small **college handbook bot** with **Python, FastAPI, React, and Google Gemini**: local Markdown files → chunk → embed → retrieve → `POST /ask` → citations in the UI.
 
 In this session, you will:
 
-- Revise the course stack in one pass, then connect it to how **AI / LLMs** actually work
-- Name **tokens**, **context window**, **pretraining**, **inference**, **prompts**, **temperature**, and **hallucination**
+- Name **tokens**, **context window**, **prompts**, **temperature**, and **hallucination**
 - Explain **why RAG exists** when models lack **fresh** or **private** context
-- Describe **embeddings** and a **vector store** in plain words
-- Walk a **minimal RAG pipeline** end to end: **load → chunk → embed → store → retrieve → prompt → answer**
-- Apply **one basic retrieval quality check** before you trust the answer
+- Describe **embeddings** and a **vector store**
+- Walk **load → chunk → embed → store → retrieve → prompt → answer**
+- Apply **one retrieval hit check**
+- Build a small app that **indexes** two handbook files, answers from those files only, and shows **sources**
 
 ---
 ## Quick Revision: What You Already Built in This Course
@@ -31,9 +33,9 @@ You do not need new syntax to understand RAG. You need a map of **where data liv
 - **Git and GitHub:** history of *your* code, not of the world’s knowledge.
 - **Docker, CI/CD, Render/Railway, AWS idea:** the same app, reachable when your laptop is shut.
 - **Cursor / AI as a coding partner:** you already **review** model output. RAG is the same habit for **facts**, not only for code.
-- **LLM API sitting:** Python calls a chat API; FastAPI wraps it; React displays the reply; keys stay off the frontend.
+- **Gemini API:** Python calls Google Gemini; FastAPI wraps it; React displays the reply; `GEMINI_API_KEY` stays off the frontend.
 
-**Need:** A chatbot that only wraps an LLM API will sound fluent and still be **wrong** about *your* hostel mess rules, *your* company leave policy, or *this semester’s* exam circular.
+**Need:** A chatbot that only wraps Gemini will sound fluent and still be **wrong** about *your* hostel mess rules, *your* company leave policy, or *this semester’s* exam circular.
 **Logic:** SQL is truth for structured rows. RAG is how you give the model **unstructured** truth (PDFs, Markdown, handbook pages) at **question time**.
 **Common doubt:** *"We already fetch from FastAPI. Is that RAG?"* No. Fetching `/students` is **exact** lookup by id or filter. RAG is **meaning-based** lookup: “which paragraphs are *about* this question?”
 
@@ -120,7 +122,7 @@ You do not edit parameters in this course. **Fine-tuning** can change **tone** (
 
 - **Official Definition:** **Inference** is using the **already-trained** model on a new prompt.
 - **In Simple Words:** Exam day. Not the years of coaching.
-- **Real-Life Example:** Your FastAPI line that calls the chat API is inference. You pay **this** request. You did not “teach GPT SQL” in that click.
+- **Real-Life Example:** Your FastAPI line that calls the **Gemini** chat API is inference. You pay **this** request. You did not “teach Gemini SQL” in that click.
 
 School = pretraining (done by the vendor). Exam = your `POST /ask`. RAG only changes **what papers lie on the exam desk**.
 
@@ -285,22 +287,28 @@ You do not need the formula. You need the **habit**: keep the **nearest** few ch
 
 ```python
 # Toy pins — real embeddings have hundreds of numbers
-import math
+import math  # square root for vector length
 
 def cosine(a, b):
-    # overlap / (length of a * length of b)
-    dot = a[0] * b[0] + a[1] * b[1]
-    return dot / (math.sqrt(a[0] ** 2 + a[1] ** 2) * math.sqrt(b[0] ** 2 + b[1] ** 2))
+    # Score how aligned two 2-number pins are
+    dot = a[0] * b[0] + a[1] * b[1]  # overlap of matching positions
+    na = math.sqrt(a[0] ** 2 + a[1] ** 2)  # length of pin a
+    nb = math.sqrt(b[0] ** 2 + b[1] ** 2)  # length of pin b
+    return dot / (na * nb)  # near 1 = cousins, near 0 = strangers
 
-library_hours = [0.9, 0.1]  # "Library open 10–4 on Saturday"
-mess_menu = [0.1, 0.9]      # "Sunday lunch is dal, rice, roti"
-question = [0.85, 0.2]      # "Is the library open this weekend?"
+library_hours = [0.9, 0.1]  # pretend pin for "Library open 10–4 on Saturday"
+mess_menu = [0.1, 0.9]  # pretend pin for "Sunday lunch is dal, rice, roti"
+question = [0.85, 0.2]  # pretend pin for "Is the library open this weekend?"
 
 print(cosine(question, library_hours))  # nearer 1 — keep this chunk
-print(cosine(question, mess_menu))      # nearer 0 — drop this chunk
+print(cosine(question, mess_menu))  # nearer 0 — drop this chunk
 ```
 
-**How the code works:** the question pin sits closer to library hours than to dal fry. A real pipeline repeats this for many chunks and keeps **top k**.
+**How the code works**
+
+- `cosine` scores two pins. Near **1** means the same aisle.
+- The question pin sits closer to library hours than to dal fry.
+- A real pipeline repeats this for many chunks and keeps **top k**.
 
 ![Embeddings as nearby pins for similar meaning, stored with source and page in a vector store, query pin finds the nearest chunks](https://s13n-curr-images-bucket.s3.ap-south-1.amazonaws.com/iitp-bsai-ta-2608/masterclasses/sessionmc5/sessionmc5-03-embeddings-vector-store.png)
 
@@ -495,29 +503,374 @@ Retrieved top-3: (1) weekday 9–8, (2) mess menu, (3) sports room rules. No Sat
 
 **Miss.** Do not ship. Fix chunks or the file list. A beautiful LLM sentence that says “6 p.m.” is still a product bug.
 
+The map above is the product. The next pages put the **same boxes** into files you can run: two college circulars, Gemini embeddings, FastAPI, and React.
+
 ---
-## How This Sits in a FastAPI + React App (Mental Model Only)
+## A Simple RAG Application
 
-You already know the wiring. RAG does not replace it.
+You will build a **college handbook bot**. A student types a question in React. FastAPI retrieves from **your** `docs/` files. Gemini answers **only** from those chunks and returns citations.
 
-- React: question box, loading state, answer + source list.
-- FastAPI: `POST /ask` validates a Pydantic body `{ "question": str }`.
-- Inside the route: embed → retrieve → prompt → LLM → JSON.
-- Secrets: API keys in **env**, never in the React bundle (same rule as the LLM API sitting).
-- Optional later: log `question`, `chunk ids`, `hit/miss` for your gold set.
+This app does **not** need LangChain or a hosted vector database. It also does not include PDF OCR, login, hybrid search, re-rankers, or deploy. Those are the same boxes with more plumbing.
 
-Upcoming sittings can turn this map into running code. The **boxes and checks** stay the skill.
+- **Official Definition:** An **end-to-end RAG app** indexes documents once, then on each question retrieves top-k chunks, prompts an LLM, and returns an answer plus sources.
+- **In Simple Words:** A clerk with a small almirah of *your* circulars, not the whole internet.
+- **Real-Life Example:** The college office answers “Saturday library timings?” from `library.md`, not from a relative’s guess.
+
+**Need:** Theory without a running `/ask` is only a story. Students must see **10 am to 4 pm** come from `library.md`.
+**Logic:** Gemini chat and Gemini embeddings are two **different** models. The Python list is the vector store.
+**Common doubt:** *"Do I put the API key in React?"* No. The browser only talks to FastAPI.
+
+Install once (from the `rag-lab` folder, after you create a virtual environment):
+
+```bash
+pip install google-genai fastapi uvicorn pydantic python-dotenv
+```
+
+**Project layout**
+
+```text
+rag-lab/
+  .env
+  docs/library.md
+  docs/mess.md
+  backend/rag.py
+  backend/main.py
+  frontend/AskBox.jsx
+```
+
+![rag-lab folders — .env with GEMINI_API_KEY, docs with library.md and mess.md, backend rag.py and main.py, frontend AskBox.jsx](https://s13n-curr-images-bucket.s3.ap-south-1.amazonaws.com/iitp-bsai-ta-2608/masterclasses/sessionmc5/sessionmc5-09-rag-lab-folders.png)
+
+### Handbook files on disk
+
+Download the two circulars and save them as `docs/library.md` and `docs/mess.md`:
+
+- [library.md](https://s13n-curr-images-bucket.s3.ap-south-1.amazonaws.com/iitp-bsai-ta-2608/masterclasses/sessionmc5/library.md)
+- [mess.md](https://s13n-curr-images-bucket.s3.ap-south-1.amazonaws.com/iitp-bsai-ta-2608/masterclasses/sessionmc5/mess.md)
+
+The same text is shown below so you can also copy-paste.
+
+`.env` (never commit this file, never paste it into React):
+
+```text
+GEMINI_API_KEY=your_key_here
+```
+
+`docs/library.md`:
+
+```markdown
+# College library circular
+
+Weekdays: 9 am to 8 pm.
+Saturdays: 10 am to 4 pm.
+Closed on public holidays.
+Late return: Rs 5 per day after the due date.
+```
+
+`docs/mess.md`:
+
+```markdown
+# Hostel mess circular
+
+Visitor hours: Sundays 4 pm to 6 pm at the main gate. Guests must sign the register.
+Mess card late fee: Rs 20 per day after the 10th.
+Guest coupons: weekends, one coupon per resident, buy before 11 am.
+```
+
+**Need:** Retrieval cannot find a rule that is not in `docs/`.
+**Logic:** These two files are the pantry. Gemini is not.
+**Common doubt:** *"Can I paste the whole internet?"* No. This product is **your** circulars.
+
+### Full `backend/rag.py`
+
+This one file is **load → chunk → embed → store → retrieve**. Keep it together. Run index time **once** at startup, not on every question.
+
+```python
+# backend/rag.py — index and retrieval for the college handbook bot
+from pathlib import Path  # find the docs folder on disk
+import math  # square root for cosine length
+import os  # read GEMINI_API_KEY
+from dotenv import load_dotenv  # load .env into environment variables
+from google import genai  # official Gemini client
+
+load_dotenv(Path(__file__).resolve().parent.parent / ".env")  # rag-lab/.env even if you start Uvicorn from backend/
+
+DOCS = Path(__file__).resolve().parent.parent / "docs"  # rag-lab/docs next to backend/
+client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])  # one client for embeddings
+EMBED_MODEL = "text-embedding-004"  # embedding model — never use the chat model here
+
+
+def load_docs():  # Load all Markdown circulars
+    # Read every Markdown circular as plain text plus a file name
+    pages = []  # pantry list: {source, text}
+    for path in sorted(DOCS.glob("*.md")):  # library.md then mess.md
+        pages.append(
+            {
+                "source": path.name,  # citation name in React
+                "text": path.read_text(encoding="utf-8"),  # full file
+            }
+        )
+    return pages  # empty list means the docs path is wrong
+
+
+def chunk_text(text, source, size=180, overlap=40):  # Split one file
+    # Split one circular into overlapping desk-sized strips
+    chunks = []  # output strips
+    start = 0  # character index
+    n = 0  # counter for stable ids
+    while start < len(text):  # walk through the file
+        piece = text[start : start + size].strip()  # one photocopy page
+        if piece:  # skip empty leftover
+            n += 1  # next id
+            chunks.append(
+                {
+                    "id": f"{source}-{n}",  # React list key
+                    "source": source,  # which circular
+                    "text": piece,  # words that may land on the desk
+                }
+            )
+        start += size - overlap  # step forward but keep glue for fees
+    return chunks  # strips for this one file
+
+
+def build_chunks():  # Load all docs and chunk them
+    # Combine every file's strips
+    all_chunks = []  # combined list
+    for page in load_docs():  # each Markdown file
+        all_chunks.extend(chunk_text(page["text"], page["source"]))  # append strips
+    return all_chunks  # print len(...) once; 0 means docs/ is missing
+
+
+def embed(text):  # One Gemini coordinate list for one string
+    # Call the embedding model, not the chat model
+    result = client.models.embed_content(model=EMBED_MODEL, contents=text)  # API call
+    return result.embeddings[0].values  # list of floats — not English
+
+
+def cosine(a, b):  # Near 1 = cousins
+    # Same idea as the toy pins earlier
+    dot = sum(x * y for x, y in zip(a, b))  # overlap
+    na = math.sqrt(sum(x * x for x in a))  # length of a
+    nb = math.sqrt(sum(y * y for y in b))  # length of b
+    if na == 0 or nb == 0:  # never divide by zero
+        return 0.0  # treat empty vectors as unrelated
+    return dot / (na * nb)  # ranking score
+
+
+def index_chunks(chunks):  # Index time
+    # Attach a vector to each chunk once
+    store = []  # in-memory vector store
+    for ch in chunks:  # every strip
+        store.append({**ch, "vector": embed(ch["text"])})  # same embedding model
+    return store  # Python list is enough for two circulars
+
+
+def retrieve(store, question, k=3):  # Query time nearest k
+    # Embed the question with THE SAME model, keep nearest k
+    qv = embed(question)  # question pin
+    ranked = sorted(store, key=lambda ch: cosine(qv, ch["vector"]), reverse=True)  # high first
+    return ranked[:k]  # three photocopies on the desk
+```
+
+**How the code works**
+
+- `load_docs` is **Load**. Only files in `docs/` exist for the bot.
+- `chunk_text` is **Chunk**. `size` and `overlap` are the photocopier settings from the theory above.
+- `embed` + `index_chunks` is **index time**. Call this once when the server starts.
+- `retrieve` is **query time**. `k=3` is the desk size you already practised.
+- `id` and `source` are **metadata**. React will show them as citations.
+
+**Need:** Two GPS systems (chat model vs embedding model) scramble neighbours.
+**Logic:** A Python list is a real vector store for this size. Chroma later does the same job faster.
+**Common doubt:** *"Why not embed on every question for every file?"* That re-pays embedding cost and is slow. Index once.
+
+### Full `backend/main.py`
+
+Temperature **0**. Answer only from context. Return sources. Allow the Vite app to call this API.
+
+```python
+# backend/main.py — FastAPI query-time route
+import os  # environment variables
+from pathlib import Path  # locate rag-lab/.env
+from dotenv import load_dotenv  # load .env before Gemini
+from fastapi import FastAPI  # HTTP API
+from fastapi.middleware.cors import CORSMiddleware  # allow the React dev server
+from pydantic import BaseModel  # validate JSON body
+from google import genai  # Gemini chat client
+from google.genai import types  # temperature and system instruction
+from rag import build_chunks, index_chunks, retrieve  # pipeline from rag.py
+
+load_dotenv(Path(__file__).resolve().parent.parent / ".env")  # rag-lab/.env even if cwd is backend/
+
+app = FastAPI()  # the backend process
+app.add_middleware(
+    CORSMiddleware,  # browser security: React is a different origin
+    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],  # Vite default
+    allow_methods=["*"],  # POST /ask
+    allow_headers=["*"],  # Content-Type
+)
+
+client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])  # chat calls
+CHAT_MODEL = "gemini-2.0-flash"  # generation model — not the embedding model
+STORE = index_chunks(build_chunks())  # index time at process start
+
+
+class AskIn(BaseModel):  # Body: { "question": "..." }
+    # Pydantic model for POST /ask
+    question: str  # required string
+
+
+@app.post("/ask")  # query-time HTTP route
+def ask(body: AskIn):  # retrieve, prompt, generate, return JSON
+    # Query time: retrieve → prompt → generate → JSON
+    hits = retrieve(STORE, body.question, k=3)  # three nearest chunks
+    context = "\n\n".join(
+        f"[{i}] ({h['source']}) {h['text']}" for i, h in enumerate(hits, start=1)
+    )  # numbered desk for Gemini
+    out = client.models.generate_content(
+        model=CHAT_MODEL,  # flash for the written answer
+        contents=f"Context:\n{context}\n\nQuestion: {body.question}",  # evidence then question
+        config=types.GenerateContentConfig(
+            temperature=0,  # fees and hours must not wander
+            system_instruction=(
+                "You are a college handbook clerk. "
+                "Use ONLY the context. If the context is silent, say you do not know. "
+                "Cite passage numbers like [1]. Do not invent fees."
+            ),  # standing orders
+        ),
+    )
+    return {
+        "answer": out.text,  # paragraph for the UI
+        "sources": [
+            {"id": h["id"], "source": h["source"], "text": h["text"]} for h in hits
+        ],  # desk shown under the paragraph
+    }
+```
+
+**How the code works**
+
+- `STORE = index_chunks(...)` runs **once** when Uvicorn starts.
+- `POST /ask` never re-reads the whole Drive. It only embeds the **question**.
+- `temperature=0` is the library-hours table you already saw.
+- CORS is wiring so `fetch` from Vite is allowed. It is not RAG.
+
+From the `backend/` folder:
+
+```bash
+uvicorn main:app --reload
+```
+
+Test:
+
+```bash
+curl -s http://127.0.0.1:8000/ask \
+  -H "Content-Type: application/json" \
+  -d '{"question":"Saturday library timings?"}'
+```
+
+You want **10 am to 4 pm** and a source named `library.md`. If you see 6 pm, check **temperature**, **context**, and **hit**.
+
+![POST /ask path — React AskBox to FastAPI to retrieve k=3 to Gemini temperature 0 to JSON answer with library.md source; key stays in .env](https://s13n-curr-images-bucket.s3.ap-south-1.amazonaws.com/iitp-bsai-ta-2608/masterclasses/sessionmc5/sessionmc5-10-ask-request-path.png)
+
+### Activity: Predict the JSON
+
+Before you run curl, write the **source file name** you expect for `"Mess card late fee?"`. Then run the request (or read `docs/mess.md`).
+
+**Answer:** `mess.md`, and the chunk must contain **Rs 20 per day after the 10th**. If the source is `library.md`, retrieval missed.
+
+### Full `frontend/AskBox.jsx`
+
+Use the same `fetch` pattern as your earlier API work. Keys stay off this file. Gemini is called only from FastAPI.
+
+```jsx
+// frontend/AskBox.jsx — question box for the college handbook bot
+import { useState } from "react"; // React state hook
+
+export default function AskBox() {
+  const [question, setQuestion] = useState(""); // text in the input
+  const [answer, setAnswer] = useState(""); // Gemini paragraph
+  const [sources, setSources] = useState([]); // retrieved chunks
+  const [loading, setLoading] = useState(false); // disable the button while waiting
+  const [error, setError] = useState(""); // show a failed fetch
+
+  async function onAsk(e) {
+    e.preventDefault(); // do not reload the page
+    setLoading(true); // show Retrieving…
+    setError(""); // clear last error
+    try {
+      const res = await fetch("http://127.0.0.1:8000/ask", {
+        method: "POST", // FastAPI route
+        headers: { "Content-Type": "application/json" }, // JSON body
+        body: JSON.stringify({ question }), // user line only — no API key
+      });
+      if (!res.ok) {
+        throw new Error("Ask failed"); // 4xx/5xx
+      }
+      const data = await res.json(); // { answer, sources }
+      setAnswer(data.answer); // paragraph
+      setSources(data.sources || []); // desk
+    } catch (err) {
+      setError("Could not reach /ask. Is Uvicorn running?"); // CORS or server down
+      setAnswer(""); // do not keep a stale paragraph
+      setSources([]); // do not keep a stale desk
+    }
+    setLoading(false); // button works again
+  }
+
+  return (
+    <form onSubmit={onAsk}>
+      {/* form submits to onAsk */}
+      <input
+        value={question}
+        onChange={(e) => setQuestion(e.target.value)}
+        placeholder="Ask the college handbook"
+      />
+      <button type="submit" disabled={loading}>
+        {loading ? "Retrieving…" : "Ask"}
+      </button>
+      {error && <p>{error}</p>}
+      {answer && <p>{answer}</p>}
+      <ul>
+        {sources.map((s) => (
+          <li key={s.id}>
+            <strong>{s.source}</strong>: {s.text}
+          </li>
+        ))}
+      </ul>
+    </form>
+  );
+}
+```
+
+**How the code works**
+
+- The input is the **user** line. FastAPI adds **system** + **context**.
+- The list is the **desk**. If the desk is wrong, do not argue with the paragraph.
+- There is **no** `GEMINI_API_KEY` in this file.
+
+Drop `AskBox` into the Vite React app you already have. If the browser still blocks, confirm the Vite origin is in `allow_origins`.
+
+### Gold check on this app
+
+| Question | Gold fact | Hit if top-3 contains |
+|---|---|---|
+| Saturday library timings? | 10 am to 4 pm | that line from `library.md` |
+| Mess card late fee? | Rs 20 per day after the 10th | that line from `mess.md` |
+| Can a parent visit on Sunday? | 4 pm to 6 pm at the main gate | visitor hours from `mess.md` |
+
+Ignore how pretty the sentence is. **Hit or miss** on the chunk. If miss: print retrieved `id`s, then fix chunk size or the file — not the wording of the system prompt.
+
+![React screen shows Saturday 10 am to 4 pm with library.md citation; gold check marks HIT when the chunk contains the fact, MISS when top-3 is only the mess menu](https://s13n-curr-images-bucket.s3.ap-south-1.amazonaws.com/iitp-bsai-ta-2608/masterclasses/sessionmc5/sessionmc5-11-citations-gold-check.png)
+
+The app is complete when `/ask` returns a cited answer for those three questions, Gemini temperature is **0**, `GEMINI_API_KEY` lives only in `.env`, and React shows **sources**.
 
 ---
 ## Key Takeaways
 
-- The course already taught you **exact** data paths (React → FastAPI → SQL). An LLM guesses the next brick of text. Use **temperature 0** for fees and library timings (same answer every run). Use **0.9** only when you *want* three different college-fest slogans.
+- The course already taught you **exact** data paths (React → FastAPI → SQL). An LLM guesses the next brick of text. Use **temperature 0** for fees and hours; use **0.9** only for slogans.
 - **RAG** is open-book answering: **retrieve** your chunks, **augment** the prompt, **generate** with orders to stay inside the evidence.
 - **Embeddings** pin meaning as numbers. A **vector store** finds **nearest** pins and keeps **metadata** for citations.
 - The pipeline is **load → chunk → embed → store** at index time, then **embed question → retrieve → prompt → answer** at query time. Use the **same** embedding model on both sides.
-- One honest quality check is **retrieval hit rate** on a tiny gold set. Wrong chunks on the desk cannot be prompt-fixed.
-
-These notes are the map. Building the index and the `/ask` route is the next craft — still the same boxes.
+- Check **retrieval hit rate** on a tiny gold set, then ship the same boxes in FastAPI and React (`docs/`, **k = 3**, **temperature 0**, citations). Upcoming work can swap the in-memory list for Chroma; the jobs stay the same.
 
 ---
 ## Important Commands, Libraries, Terminologies used
@@ -548,4 +901,8 @@ These notes are the map. Building the index and the `/ask` route is the next cra
 | **Fine-tuning vs RAG** | Style/weights vs documents at question time |
 | **Access filter** | Retrieve only chunks that user is allowed to see |
 | **Chroma / FAISS / pgvector** | Example stores; the **job** is nearest neighbour |
-| **FastAPI `POST /ask`** | Where this pipeline sits in the stack you already have |
+| **FastAPI `POST /ask`** | Query-time route: retrieve → prompt → generate → JSON |
+| **In-memory store** | Python list of `{text, vector, source}` used in the handbook bot |
+| **google-genai / Gemini** | Chat (`gemini-2.0-flash`) and embeddings (`text-embedding-004`) |
+| **CORSMiddleware** | Lets the Vite React app call FastAPI on another origin |
+| **Gold questions** | Handbook facts you mark hit or miss |

@@ -5,15 +5,15 @@ Course Name: Build Stack Development with Applied AI
 Target Audience : Students from any backgorund may not be necessarily form tech background
 
 
-session duration: 1hr  50mins
+session duration: 2 hours (1 hour core explanation + 1 hour implementation)
 
-Session Notes Length: 480 lines to 500 lines max
+Session Notes Length: as needed for the 3-hour split
 
 title: Masterclass: RAG Pipeline
 
-objective: Explain why RAG exists and outline a minimal retrieval-augmented flow after LLM basics
+objective: Teach RAG core concepts in one hour, then build a simple end-to-end RAG app in two hours
 
-type of session: theory/implementation/mixture of theory + implementation / You take the call
+type of session: mixture of theory + implementation
 
 topics be covered: LLM knowledge limits; RAG idea; embeddings intuition; vector store idea; load → embed → retrieve → prompt → answer; basic retrieval quality check
 

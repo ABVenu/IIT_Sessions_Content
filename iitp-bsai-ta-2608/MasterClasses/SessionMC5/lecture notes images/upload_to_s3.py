@@ -1,4 +1,4 @@
-"""Upload SessionMC5 lecture note images to S3."""
+"""Upload SessionMC5 lecture note images and starter docs to S3."""
 import os
 from pathlib import Path
 
@@ -23,9 +23,19 @@ s3 = boto3.client(
 
 images_dir = Path(__file__).parent
 urls = {}
-for path in sorted(images_dir.glob("sessionmc5-*.png")):
+
+uploads = [
+    *(images_dir.glob("sessionmc5-*.png")),
+    images_dir / "library.md",
+    images_dir / "mess.md",
+]
+
+for path in sorted(uploads):
+    if not path.exists():
+        continue
     key = f"{PREFIX}/{path.name}"
-    s3.upload_file(str(path), BUCKET, key, ExtraArgs={"ContentType": "image/png"})
+    content_type = "image/png" if path.suffix == ".png" else "text/markdown; charset=utf-8"
+    s3.upload_file(str(path), BUCKET, key, ExtraArgs={"ContentType": content_type})
     url = f"{BASE_URL}/{key}"
     urls[path.name] = url
     print(f"Uploaded {path.name} -> {url}")
